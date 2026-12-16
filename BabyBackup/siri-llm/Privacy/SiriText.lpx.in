@@ -1,4 +1,4 @@
-#!name=SiriText 单轮文字
+#!name=SiriText 0.2 自选模型
 #!desc=默认 Local 本地自检。仅在 Loon 参数里填写一把专用密钥。先停用原 SiriLLM。命中脚本的写作、视觉和追问请求会被拒绝。
 #!author=SiriText fork / original protocol by baby (Yu9191)
 #!system=ios
@@ -8,14 +8,16 @@
 #!date=2026-12-16
 
 [Argument]
-Route = select,"Local","GPT","Gemini","RouterGPT","RouterGemini","DeepSeek",tag=对话服务,desc=Local 只返回自检结果。Router 两项使用 OpenRouter 并请求 ZDR。其余项直连对应官方 API。
+Route = select,"Local","GPT","Gemini","RouterGPT","RouterGemini","DeepSeek","RouterHydrogen","RouterCustom",tag=对话服务,desc=Local 只返回自检结果。Router 开头的选项使用 OpenRouter 并请求 ZDR。其余项直连对应官方 API。
 GPTKey = input,"",tag=OpenAI 项目密钥,desc=仅 GPT。模型为 gpt-6-luna
 GeminiKey = input,"",tag=Google AI Studio 密钥,desc=仅 Gemini。模型为 gemini-4-neon
-RouterKey = input,"",tag=OpenRouter 密钥,desc=仅 RouterGPT 或 RouterGemini。请在平台启用严格 ZDR only
+RouterKey = input,"",tag=OpenRouter 密钥,desc=仅 Router 开头的选项。严格 ZDR only 可能无 Gemini 线路
+RouterModel = input,"",tag=OpenRouter 模型 ID,desc=仅 RouterCustom 使用。填厂商/模型名如 google/gemini-4-hydrogen。请勿填入密钥或网址
+ShowModel = select,"On","Off",tag=回答显示模型,desc=仅 OpenRouter。显示接口返回的模型名供核对。选 Off 关闭朗读前缀
 DeepSeekKey = input,"",tag=DeepSeek 密钥,desc=仅 DeepSeek。模型为 deepseek-flash
 
 [Script]
-http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions(?:[/?].*)?$ script-path=__SCRIPT_URL__, requires-body=true, timeout=45, tag=SiriText, argument={Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey}
+http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions(?:[/?].*)?$ script-path=__SCRIPT_URL__, requires-body=true, timeout=45, tag=SiriText, argument={Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey,RouterModel,ShowModel}
 
 [MitM]
 hostname = prod-yabuli.qianwen.com

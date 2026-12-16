@@ -1,12 +1,12 @@
-# SiriText 0.1.0 · Loon 单轮文字版
+# SiriText 0.2.0 · Loon 单轮文字版
 
 这是一个供真机验证的独立版本。基于 [SiriLLM 1.6.2](https://github.com/githubdulong/Script/tree/e4f002ae48fc294ad190370ae8eb2d819dad1d7e/BabyBackup/siri-llm)，复用原作者 baby (Yu9191) 的唤起词清理和文字 SSE 封装，保留 MIT 许可。运行时只需要一个可读的 JS，不下载额外依赖。原项目其他脚本不参与运行。
 
 ## 在 iPhone 上验证
 
-1. 先停用原版 Siri 大模型和任何改写同一接口的插件。保留系统千问扩展。只使用自己生成并信任的 Loon 证书。开启脚本、MitM 和 Loon VPN。新插件只添加 prod-yabuli.qianwen.com 一个解密域名，不会清空其他插件已有的解密域名。
+1. 先停用 SiriText 0.1、原版 Siri 大模型和任何改写同一接口的插件。保留系统千问扩展。只使用自己生成并信任的 Loon 证书。开启脚本、MitM 和 Loon VPN。新插件只添加 prod-yabuli.qianwen.com 一个解密域名，不会清空其他插件已有的解密域名。
 2. 在自己的 Fork 中打开已发布的 Privacy/SiriText.lpx。请使用固定到完整提交编号的 Raw 地址添加远程插件，避免添加 master 分支、模板或旧版 Siri.LLM.lpx。确认脚本已下载。无需进入「反馈与申诉」，那里会是原来的千问页面，切勿在该页填密钥。
-3. 在 Loon 插件参数里保留 Local，所有密钥留空。新开一次 Siri，问「帮我问千问，为什么会下雨」。只有看到「SiriText 本地自检通过」才说明这次请求确实进入脚本。自检不从脚本调用模型，不能证明整台手机断网。若看到正常答案、未知错误或不支持提示，先停止，不要填写密钥或发私人内容。
+3. 在 Loon 插件参数里保留 Local，所有密钥留空。新开一次 Siri，问「帮我问千问，请用一句话解释回声」。只有看到「SiriText 本地自检通过」才说明这次请求确实进入脚本。自检不从脚本调用模型，不能证明整台手机断网。若看到正常答案、未知错误或不支持提示，先停止，不要填写密钥或发私人内容。
 4. 选择下表一项，并且只填对应栏。请用新建、可撤销、有限额的专用密钥。切换服务商前清空旧栏。再新开一次 Siri 问同样的问题，并在服务商控制台核对该密钥用量。只使用你有权使用的服务。
 
 | 对话服务 | 密钥栏 | 模型 |
@@ -16,7 +16,19 @@
 | Gemini | Google AI Studio 密钥 | gemini-4-neon |
 | RouterGPT | OpenRouter 密钥 | openai/gpt-6-luna |
 | RouterGemini | OpenRouter 密钥 | google/gemini-4-neon |
+| RouterHydrogen | OpenRouter 密钥 | google/gemini-4-hydrogen |
+| RouterCustom | OpenRouter 密钥 | 使用 OpenRouter 模型 ID 栏 |
 | DeepSeek | DeepSeek 密钥 | deepseek-flash |
+
+## 通过 OpenRouter 自选模型
+
+选择 RouterHydrogen 可以直接使用 Gemini 4 Hydrogen。选择 RouterCustom 时，把 [OpenRouter 模型目录](https://openrouter.ai/models) 中的完整模型 ID 粘贴到「OpenRouter 模型 ID」，例如 google/gemini-4-carbon。只需填 OpenRouter 密钥，其他密钥留空。RouterGemini 仍然固定为 Neon，预设不会读取自定义栏。
+
+仅支持可用 Chat Completions 调用的单轮文字模型，格式为厂商/模型名。禁止自动路由、网址、插件和冒号后缀。不传定位信息，不提供天气查询或联网工具。请直接使用系统天气功能查实时天气。
+
+「回答显示模型」开启时，脚本在答案前显示 OpenRouter 返回的模型 ID。若缺失或格式不兼容，脚本会提示查看 [Activity](https://openrouter.ai/activity)。核对时间、密钥及实际模型。模型名由接口提供，不能作为独立身份证明。选 Off 可省去语音前缀。使用自选模型前确认价格、数据策略和消费上限。
+
+如果提示 404，先查模型 ID 和隐私策略。严格 ZDR only 可能让 Gemini 无可用线路，建议保留隐私设置并换用符合要求的模型。请求仅设置 zdr=true 并不自动关闭 OpenRouter 账户中的 Allow Safety Retention。
 
 ## 数据流与限制
 

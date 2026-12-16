@@ -1,5 +1,5 @@
 /*
- * SiriText 0.1.0 | Loon | iOS 27.3
+ * SiriText 0.2.0 | Loon | iOS 27.3
  * Speech cleanup and SSE framing adapted from baby (Yu9191), SiriLLM 1.6.2.
  * Source: githubdulong/Script @ e4f002ae48fc294ad190370ae8eb2d819dad1d7e
 MIT License
@@ -214,6 +214,8 @@ const choices = Object.freeze({
     Gemini: ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-4-neon", "GeminiKey"],
     RouterGPT: ["https://openrouter.ai/api/v1/chat/completions", "openai/gpt-6-luna", "RouterKey"],
     RouterGemini: ["https://openrouter.ai/api/v1/chat/completions", "google/gemini-4-neon", "RouterKey"],
+    RouterHydrogen: ["https://openrouter.ai/api/v1/chat/completions", "google/gemini-4-hydrogen", "RouterKey"],
+    RouterCustom: ["https://openrouter.ai/api/v1/chat/completions", "", "RouterKey"],
     DeepSeek: ["https://api.deepseek.com/v1/chat/completions", "deepseek-flash", "DeepSeekKey"]
 });
 let sent = false;
@@ -230,6 +232,25 @@ function finish(msg) {
     $done({ response });
 }
 
+// Only accept explicit, single model IDs. No auto-router, tool suffix or custom URL.
+function safeId(id) {
+    return typeof id === "string" && id.length <= 140 &&
+        /^[a-z0-9][a-z0-9_-]{0,47}\/[a-z0-9][a-z0-9._-]*$/i.test(id) &&
+        !/^(?:openrouter|auto|preset)\//i.test(id) && !id.includes("..") &&
+        !/(?:^|\/)(?:sk-|AIza|AQ\.)/i.test(id);
+}
+function routerError(status) {
+    switch (status) {
+        case 400: return "SiriText 400，请检查模型 ID 及文字对话支持。";
+        case 401: return "SiriText 401，请检查 OpenRouter 密钥。";
+        case 402: return "SiriText 402，请检查余额和密钥消费上限。";
+        case 403: return "SiriText 403，访问被拒绝，请检查模型权限。";
+        case 404: return "SiriText 404，请核对模型 ID 和隐私设置下可用的线路。";
+        case 429: return "SiriText 429，调用过于频繁，请稍后再试。";
+        case 503: return "SiriText 503，当前无可用服务，请稍后再试。";
+        default: return failed;
+    }
+}
 const blocked = "SiriText 已阻止此请求。仅支持单轮文字，请重新唤起 Siri。";
 const failed = "SiriText 未获得有效回答。请检查模型权限、余额或隐私设置。";
 const invalid = "请在 Loon 插件参数中仅填写所选服务商的专用密钥。";
@@ -241,7 +262,11 @@ function run() {
     if (route === "Local") return finish("SiriText 本地自检通过，本次没有调用模型。");
     if (typeof route !== "string" || !Object.prototype.hasOwnProperty.call(choices, route))
         return finish("请在 Loon 插件参数中选择 Local 自检或指定服务商。");
-    const [url, model, slot] = choices[route];
+    const [url, preset, slot] = choices[route];
+    const model = route === "RouterCustom" && typeof args.RouterModel === "string"
+        ? args.RouterModel.trim() : preset;
+    if (route === "RouterCustom" && !safeId(model))
+        return finish("SiriText 请在 OpenRouter 模型 ID 栏填写厂商/模型名，例如 google/gemini-4-hydrogen。");
     const key = args[slot];
     if (typeof key !== "string" || !/^[A-Za-z0-9_.-]{16,512}$/.test(key) ||
         ["GPTKey","GeminiKey","RouterKey","DeepSeekKey"].some(k => k !== slot && args[k])) return finish(invalid);
@@ -249,7 +274,7 @@ function run() {
         RouterKey: /^sk-or-v1-/, GeminiKey: /^(?:AIza|AQ\.)/,
         GPTKey: /^sk-(?!or-)(?:proj-|svcacct-)/, DeepSeekKey: /^sk-[a-fA-F0-9]{32}$/
     };
-    if (!formats[slot].test(key)) return finish(invalid);
+    if (!formats[slot].test(key) || model.includes(key)) return finish(invalid);
     const body = { model, stream: false, messages: [
         { role: "system", content: "请用适合语音朗读的简短自然语言直接回答。不知道就说明，不声称已经联网。" },
         { role: "user", content: q }
@@ -274,12 +299,20 @@ function run() {
     $httpClient.post(config, (err, res, raw) => {
         if (sent) return;
         try {
+            if (!err && slot === "RouterKey" && res?.status !== 200)
+                return finish(routerError(res?.status));
             if (err || res?.status !== 200 || typeof raw !== "string" || raw.length > 131072)
                 return finish(failed);
             const data = JSON.parse(raw);
+            if (slot === "RouterKey" && data?.error) return finish(routerError(data.error.code));
             const answer = data?.choices?.[0]?.message?.content;
             if (typeof answer !== "string" || !answer.trim() || answer.length > 6000 ||
                 answer.includes(key) || /<(?:think|thinking|reasoning)\b/i.test(answer)) return finish(failed);
+            if (slot === "RouterKey" && args.ShowModel === "On") {
+                const label = safeId(data.model) && !data.model.includes(key)
+                    ? data.model : "未返回模型名，请查用量记录";
+                return finish("OpenRouter · " + label + "\n" + answer.trim());
+            }
             finish(answer.trim());
         } catch { finish(failed); }
     });

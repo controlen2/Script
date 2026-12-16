@@ -98,3 +98,45 @@ for(const [name,opts] of Object.entries({redirect:{status:302},auth:{status:401}
     test('fail locally '+name,()=>{const o=mock(opts);assert.equal(o.calls.length,1);assert.match(o.answer,/SiriText/)});
 test('SSE framing failure returns local HTTP error',()=>mock({brokenFrame:true}));
 test('late or duplicate response cannot complete twice',()=>mock({twice:true}));
+const router={Route:'RouterCustom',RouterKey:keys.RouterKey,RouterModel:'google/gemini-4-carbon',ShowModel:'On'};
+const replyFor=model=>JSON.stringify({model,choices:[{message:{content:'回声来自声音反射。'}}]});
+test('new controls are declared and passed to Loon',()=>{
+    assert.match(plugin,/^Route = .*"RouterHydrogen","RouterCustom"/m);
+    assert.match(plugin,/^RouterModel = input,""/m);
+    assert.match(plugin,/^ShowModel = select,"On","Off"/m);
+    assert.match(plugin,/argument=\{Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey,RouterModel,ShowModel\}/);
+});
+for(const [Route,id] of [['RouterCustom','google/gemini-4-carbon'],['RouterHydrogen','google/gemini-4-hydrogen'],['RouterGemini','google/gemini-4-neon'],['RouterGPT','openai/gpt-6-luna']]){
+    test(Route+' keeps fixed origin and ZDR, and labels the reported model',()=>{
+        const reported=id+'-20261201';
+        const {calls,answer}=mock({args:{...router,Route},raw:replyFor(reported)});
+        assert.equal(calls.length,1);
+        assert.equal(calls[0].url,'https://openrouter.ai/api/v1/chat/completions');
+        const b=JSON.parse(calls[0].body);
+        assert.equal(b.model,id);assert.deepEqual(b.provider,{zdr:true,data_collection:'deny',allow_fallbacks:false});
+        assert.ok(!b.tools);assert.ok(!b.plugins);assert.ok(!b.models);
+        assert.equal(answer,'OpenRouter · '+reported+'\n回声来自声音反射。');
+    });
+}
+for(const invalid of [undefined,'','https://example.invalid/v1','google/../x','openrouter/auto','vendor/m:online','google/model?query','vendor/m:free','a/b\nc/d','a/b,c/d','a/b c','sk-'+'x'.repeat(18)+'/bad','google/'+keys.RouterKey, 'a/'+'a'.repeat(200)]){
+    test('invalid ID is rejected locally '+String(invalid).length,()=>{
+        const result=mock({args:{...router,RouterModel:invalid}});
+        assert.equal(result.calls.length,0);assert.match(result.answer,/模型 ID/);
+    });
+}
+test('off suppresses label',()=>{
+    assert.equal(mock({args:{...router,ShowModel:'Off'},raw:replyFor(router.RouterModel)}).answer,'回声来自声音反射。');
+});
+test('no invented model if omitted or invalid, no key echo',()=>{
+    for(const id of [undefined,keys.RouterKey,'google/'+keys.RouterKey,'unsafe\nname']){
+        assert.match(mock({args:router,raw:replyFor(id)}).answer,/未返回模型名/);
+    }
+});
+for(const status of [400,401,402,403,404,429,503]) test('only safe status '+status,()=>{
+    const out=mock({args:router,status,raw:'NEVER_CAPTURE'});
+    assert.match(out.answer,new RegExp('SiriText '+status));assert.equal(out.calls.length,1);
+});
+test('OpenRouter embedded error keeps privacy controls',()=>{
+    const out=mock({args:router,raw:JSON.stringify({error:{code:404,message:'NEVER_CAPTURE'}})});
+    assert.match(out.answer,/404/);assert.equal(out.calls.length,1);
+});
