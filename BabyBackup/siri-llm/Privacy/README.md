@@ -1,8 +1,27 @@
-# SiriText 0.3.1 · Loon / iOS 27.3
+# SiriText 0.3.2 · Loon / iOS 27.3
 
 这是一个供真机验证的独立分支。问答和写作共用一个模型和一把密钥。使用 OpenRouter 时还可以识图、绘图、搜索。插件沿用 [SiriLLM 1.6.2](https://github.com/githubdulong/Script/tree/e4f002ae48fc294ad190370ae8eb2d819dad1d7e/BabyBackup/siri-llm) 的协议封装、语音清理、写作格式与图片工具，保留 baby (Yu9191) 的 MIT 许可。仅加载本目录中固定到指定提交的 SiriText.js。
 
-## 0.3.1 屏幕识图测试
+## 0.3.2 相机首次识图
+
+在 Loon 停用旧的 SiriText 和其他改写同一地址的插件，添加本版固定提交的 SiriText.lpx。新装后检查密钥是否已填入。用 OpenRouter 时选择 RouterHydrogen 或自己指定的图文模型。保持「识图」开启、「相机接口」为 Responses、「相机模型 ID」留空。只需原有的 OpenRouter 密钥。对准一个普通杯子，点视觉智能的「询问」。避免把人脸、地址、屏幕通知或证件放进画面。
+
+- 本版本将已识别的 OpenRouter 相机请求默认发至 /api/v1/responses，带 input_text 和 input_image，store=false。也可以在「相机接口」选择 Chat。普通 Siri 截屏和已识别的屏幕入口继续使用 /api/v1/chat/completions。系统复用同一个入口时，插件只能根据实际请求类型判断。直连服务保持原接口。
+- 「相机模型 ID」只作用于 OpenRouter 相机。留空时使用原对话模型。若同一个模型在两种接口都不能读图，可单独改用账号可用的其他图文模型，如 google/gemini-4-neon。请核对可用性和价格。模型与接口均不自动切换，每次操作最多发一次模型请求。
+- 如需排错，将「对话服务」改成 Local 并对准无隐私物品点询问。正常应看到识图、图片格式和像素尺寸。Local 只验证脚本收到的图片。恢复 OpenRouter 后，开启显示模型可以看到接口和尺寸。尺寸来自本机解析，并不证明模型成功解码图片。
+- 对于输入照片不建立本地图片历史，不在下一轮自动重发旧图。若系统只发送文字且本次为已识别的视觉入口，插件会拒绝空图调用。重新取景即可发起新一轮。不能读取相机实时画面或系统未附加的照片。未经脱敏的图片及其元数据可能交给 API 服务商。
+
+| 提示 | 含义和处理 |
+| --- | --- |
+| V01、V02 | 本次视觉智能没有可用图片，未调用模型。重新取景后点询问 |
+| V03 | 最终请求体不含预期图片，本机停止发送 |
+| V04 | 本机提交的请求带有图片，但模型回复称没有收到图片。切换相机接口或单独更换相机模型 |
+| V05 | Responses 未返回完整可用文字。可切换 Chat |
+| 400、404 | 先尝试 Chat，再检查模型 ID、图片支持及隐私策略允许的端点 |
+
+通过本地模拟测试，未调用付费接口或在真实 iPhone 上联调。参考 [OpenRouter 图像输入说明](https://openrouter.ai/blog/tutorials/send-image-to-llm/) 与 [Responses 参数](https://openrouter.ai/docs/api/api-reference/responses/create-responses)。
+
+## 屏幕识图测试
 
 SiriText 只能读取系统交给千问扩展、且由 Loon 成功拦截的请求。脚本无法主动截屏、滚动聊天记录或读取其他 App 的数据库。直接唤起 Siri 和截屏后点「询问」可能产生不同格式。0.3.1 扩展了单张内嵌图片的兼容范围，不能保证特定 App 或系统构建会提供图片。新增格式使用模拟请求验证，尚待真机确认。
 

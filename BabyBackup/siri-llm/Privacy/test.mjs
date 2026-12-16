@@ -124,7 +124,7 @@ test('new controls are declared and passed to Loon',()=>{
     assert.match(plugin,/^Route = .*"RouterHydrogen","RouterCustom"/m);
     assert.match(plugin,/^RouterModel = input,""/m);
     assert.match(plugin,/^ShowModel = select,"On","Off"/m);
-    assert.match(plugin,/argument=\{Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey,RouterModel,ShowModel,Chat,Writing,Vision,Draw,DrawModel,Web,City,Memory\}/);
+    assert.match(plugin,/argument=\{Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey,RouterModel,ShowModel,Chat,Writing,Vision,CameraAPI,CameraModel,Draw,DrawModel,Web,City,Memory\}/);
 });
 for(const [Route,id] of [['RouterCustom','google/gemini-4-carbon'],['RouterHydrogen','google/gemini-4-hydrogen'],['RouterGemini','google/gemini-4-neon'],['RouterGPT','openai/gpt-6-luna']]){
     test(Route+' keeps fixed origin and ZDR, and labels the reported model',()=>{
@@ -176,6 +176,7 @@ const write=(q,id)=>r=>{
     r.body.client_tools=[{type:'function',function:{name:"NEVER_CAPTURE"}}];
     r.body.server_tools=[{type:'image_generator'}];
 };
+const jpg='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAgAEADASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAFhAAAwAAAAAAAAAAAAAAAAAAABNh/8QAFwEBAQEBAAAAAAAAAAAAAAAAAAgCB//EABcRAAMBAAAAAAAAAAAAAAAAAAAWYWL/2gAMAwEAAhEDEQA/AMkfQ+kt9D6YV8lJsdKj6H0lvofQr5DHSo+h9Jb6H0K+Qx0qPofSW+h9CvkMdJj6H0lvofSjVeHBGOlR9D6S30PoV4GOlR9D6S30PoV4GOlR9D6S30PoV4GOn//Z';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const camera=(image=png)=>r=>{
     r.headers['user-agent']="VisualIntelligence (iPhone - Version 27.3.0)";
@@ -235,7 +236,7 @@ for (const [name,edit] of Object.entries({Chat:ask("测试"),Writing:write("写�
     });
 }
 test("camera sends only current inline photo and local description prompt, no history",()=>{
-    const o=one({edit:camera()}), data=post(o);
+    const o=one({args:{...OR,CameraAPI:'Chat'},edit:camera()}), data=post(o);
     assert.equal(data.messages[1].content[1].image_url.url,png);
     assert.equal(data.messages[1].content[0].type,'text');assert.ok(!data.plugins);
     assert.equal(o.db.db.size,0);assert.equal(data.provider.zdr,true);
@@ -473,4 +474,129 @@ for (const [code,edit] of [
         const o=mock({args,edit});assert.equal(o.calls.length,0);assert.match(o.answer,new RegExp(code));
         assert.equal(o.db.db.size,0);
     }
+});
+
+// Synthetic camera frame and scripted provider replies. No device data or real network.
+const replyVision=(text='画面有两种颜色。')=>JSON.stringify({
+    model: "google/gemini-4-hydrogen", status:"completed",
+    output:[{type:'reasoning',content:[{type:'output_text',text:'NEVER_CAPTURE'}]},
+        {type:'message',role:'assistant',content:[{type:'output_text',text}]}]
+});
+const useLens=(image=jpg,q='')=>r=>{
+    camera(image)(r);
+    if(q) r.body.input[0].message.content.push({type:'text',text:q});
+};
+const unpictured=(id)=>r=>{camera()(r);ask('这是什么？',id)(r)};
+const resumed="sess_12341234-1234-4234-9234-123412341234";
+test('Loon default camera API and custom camera model are wired',()=>{
+    assert.match(plugin,/^CameraAPI = select,"Responses","Chat"/m);
+    assert.match(plugin,/^CameraModel = input,""/m);
+});
+for (const mode of ['Responses','Chat']) {
+    const args={...OR,CameraAPI:mode};
+    const res=mode==='Responses';
+    const raw=res?replyVision():rawMessage({content:"画面有两种颜色。"});
+    const endpoint="https://openrouter.ai/api/v1/"+(res?"responses":"chat/completions");
+    for (const q of ["","这是什么？","联网查一下这张图片","画一张这张照片"]) {
+        test(mode+' sends one validated photo, no other tool, '+q,()=>{
+            const o=one({args,edit:useLens(jpg,q),raw});
+            const b=post(o),c=o.calls[0];
+            assert.equal(c.url,endpoint);assert.equal(b.stream,false);
+            assert.equal(b.model,'google/gemini-4-hydrogen');
+            assert.equal(c.headers.Authorization,'Bearer '+keys.RouterKey);
+            assert.equal(c["auto-redirect"],false);assert.equal(c.insecure,false);
+            assert.deepEqual(b.provider,{zdr:true,data_collection:"deny",allow_fallbacks:false});
+            assert.ok(!b.tools&&!b.plugins&&!b.modalities&&!b.previous_response_id);
+            assert.ok(res?b.store===false && !b.messages:!b.input);
+            assert.doesNotMatch(c.body,/NEVER_CAPTURE|未附图|请上传/);
+            const msg=res?b.input[0]:b.messages[1], parts=msg.content;
+            assert.equal(msg.role,'user');assert.equal(parts.length,2);
+            assert.equal(parts[0].type,res?'input_text':'text');
+            if(q) assert.equal(parts[0].text,q);else assert.match(parts[0].text,/主体/);
+            assert.equal(parts[1].type,res?'input_image':'image_url');
+            assert.equal(res?parts[1].image_url:parts[1].image_url.url,jpg);
+            assert.equal(o.db.db.size,0);
+            assert.match(o.answer,/画面有两种颜色/);
+            assert.match(o.answer,/相机.*JPG 64×32/);assert.ok(!o.answer.includes('base64'));
+            assert.ok(JSON.stringify(o.frames.at(-1)).includes('qwenapp-apple-vqa-siri'));
+        });
+    }
+    test(mode+' no image answer returns local diagnostic once without retries',()=>{
+        const msg='您没有附带图片，请上传图片后再试。';
+        const o=one({args,edit:useLens(),raw:res?replyVision(msg):rawMessage({content:msg})});
+        post(o);assert.match(o.answer,/V04.*JPG 64×32/);assert.doesNotMatch(o.answer,/请上传图片/);
+        assert.equal(o.db.db.size,0);
+    });
+    test(mode+' text-only camera input is blocked for initial and resumed IDs',()=>{
+        for (const id of [undefined,resumed]){
+            const o=one({args,edit:unpictured(id)});
+            assert.equal(o.calls.length,0);assert.match(o.answer,id?/V02/:/V01/);
+        }
+    });
+    test(mode+' actual second photo with same ID uses only new bytes',()=>{
+        const first=one({args,edit:useLens(),raw});
+        const second=one({args,db:first.db,edit:r=>{camera(png)(r);r.url=url.replace('responses',first.session+'/responses')},raw});
+        post(second);assert.ok(second.calls[0].body.includes(png));assert.ok(!second.calls[0].body.includes(jpg));
+        assert.equal(second.db.db.size,0);
+    });
+}
+test('only current photo is eligible, never silently reuse a previous turn',()=>{
+    const o=one({edit:r=>{unpictured(resumed)(r);
+        r.body.input.unshift({type:"message",message:{role:"user",content:[pic()]}},
+          {type:"message",message:{role:"assistant",content:"NEVER_CAPTURE"}});
+    }});
+    assert.equal(o.calls.length,0);assert.match(o.answer,/V02/);
+});
+test('physical camera accepts two separate current user parts',()=>{
+    const o=one({edit:r=>{camera(jpg)(r);r.body.input.push({type:"message",message:{role:"user",content:"是什么品种？"}})},raw:replyVision()});
+    const b=post(o);assert.equal(b.input[0].content[1].image_url,jpg);assert.equal(b.input[0].content[0].text,'是什么品种？');
+});
+test('normalize camera data URL with uppercase MIME, whitespace and missing padding',()=>{
+    const inline=jpg.replace('image/jpeg','IMAGE/JPG').replace(/=+$/,'').replace('base64,','base64,\r\n ');
+    const o=one({edit:useLens(inline),raw:replyVision()});
+    assert.equal(post(o).input[0].content[1].image_url,jpg);
+});
+test('reject incomplete JPEG locally, before charging',()=>{
+    const o=one({edit:useLens(jpg.slice(0,-12))});
+    assert.equal(o.calls.length,0);assert.match(o.answer,/S13/);
+});
+test('camera customization never affects screenshots/chat/writing and does not change origins',()=>{
+    const args={...OR,CameraModel:'google/gemini-4-neon',CameraAPI:'Responses'};
+    const image=one({args,edit:useLens(),raw:replyVision()});
+    assert.equal(post(image).model,'google/gemini-4-neon');
+    for (const edit of [screen(),screen("siri.visualIntelligenceScreenshot"),ask("早上好"),write("写信")]){
+        const o=one({args,edit});
+        assert.equal(post(o).model,'google/gemini-4-hydrogen');assert.match(o.calls[0].url,/chat\/completions$/);
+    }
+    const o=one({args:{...args,CameraModel:'https://example.invalid/NEVER_CAPTURE'},edit:useLens()});
+    assert.equal(o.calls.length,0);assert.match(o.answer,/模型 ID/);
+});
+test('local diagnostic confirms JPEG dimensions without storage or upload',()=>{
+    const o=one({args:{Route:"Local"},edit:useLens()});
+    assert.equal(o.calls.length,0);assert.match(o.answer,/已收到一张图片.*相机 JPG 64×32/);
+    assert.equal(o.db.db.size,0);
+});
+test('no silent conversion to other API or backup providers on error',()=>{
+    for(const status of [400,401,402,403,404,429,503]) {
+        const o=one({edit:useLens(),status,raw:"NEVER_CAPTURE"});post(o);
+        assert.match(o.answer,new RegExp(String(status)));assert.match(o.calls[0].url,/\/responses$/);
+    }
+});
+test('incomplete or reasoning-only Responses results do not enter Siri',()=>{
+    for(const raw of [JSON.stringify({status:'incomplete',output:[{type:"message",role:"assistant",content:[{type:"output_text",text:"NEVER_CAPTURE"}]}]}),
+        JSON.stringify({output:[{type:'reasoning',content:[{type:'output_text',text:'NEVER_CAPTURE'}]}]})]){
+        const o=one({edit:useLens(),raw});post(o);assert.match(o.answer,/V05/);
+    }
+});
+test('Siri vision prompt without actual media is blocked, ordinary queries are preserved',()=>{
+    for(const text of ['请分析这张照片','这张图片里有什么？','图中写了什么？']){
+        const o=one({edit:ask(text)});assert.equal(o.calls.length,0);assert.match(o.answer,/S17/);
+    }
+    post(one({edit:ask("什么是图像识别？")}));
+});
+test('direct Gemini keeps its own endpoint and never sees the OpenRouter camera override',()=>{
+    const o=mock({args:{Route:"Gemini",GeminiKey:keys.GeminiKey,CameraModel:"google/model"},edit:useLens()});
+    assert.equal(post(o).model,"gemini-4-neon");
+    assert.equal(new URL(o.calls[0].url).hostname,"generativelanguage.googleapis.com");
+    assert.equal(post(o).messages[1].content[1].image_url.url,jpg);
 });

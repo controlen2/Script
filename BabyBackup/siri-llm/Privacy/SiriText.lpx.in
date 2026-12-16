@@ -1,4 +1,4 @@
-#!name=SiriText 0.3.1 屏幕识图
+#!name=SiriText 0.3.2 相机与屏幕识图
 #!desc=先停用旧版。请用无隐私的测试页自检识图。Local 自检后选择 RouterHydrogen 或 RouterCustom 并填一把 OpenRouter 密钥。问答、撰写、识图、绘图、自动联网默认开启。照片会外发，搜索和绘图可能另计费。短期文字上下文和绘图需要 Loon Build 988+。
 #!author=SiriText fork / original protocol by baby (Yu9191)
 #!system=ios
@@ -14,6 +14,8 @@ RouterModel = input,"",tag=OpenRouter 模型 ID,desc=仅 RouterCustom 使用。�
 Chat = select,"On","Off",tag=文字问答,desc=关闭时本地拒绝匹配的问答
 Writing = select,"On","Off",tag=写作工具,desc=撰写与问答共用模型和密钥。iOS 可能先显示系统确认
 Vision = select,"On","Off",tag=识图,desc=开启后当前请求内的照片会发送给支持图片的模型。脚本不保存原图
+CameraAPI = select,"Responses","Chat",tag=相机接口,desc=仅 OpenRouter 相机识图。默认 Responses。兼容模式选 Chat。不会自动重试。截屏询问仍用 Chat
+CameraModel = input,"",tag=相机模型 ID,desc=仅 OpenRouter 相机识图。留空沿用对话模型。选填支持图片的厂商/模型名。不填密钥
 Draw = select,"On","Off",tag=绘图,desc=OpenRouter 专用。以「画一张」等明确口令开始。单独计费。结果本机加密缓存两分钟
 DrawModel = input,"",tag=绘图模型 ID,desc=留空用 google/gemini-nano-banana-3。可填支持图片和文字输出的 OpenRouter 模型 ID
 Web = select,"Auto","Manual","Off",tag=联网搜索,desc=仅 OpenRouter。Auto 识别天气等时效问题。Manual 仅响应「联网查」等明确口令。搜索服务可收到查询并另计费
@@ -25,7 +27,7 @@ GeminiKey = input,"",tag=Google AI Studio 密钥,desc=仅 Gemini 直连使用。
 DeepSeekKey = input,"",tag=DeepSeek 密钥,desc=仅 DeepSeek 直连使用。模型为 deepseek-flash
 
 [Script]
-http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions(?:[/?].*)?$ script-path=__SCRIPT_URL__, requires-body=true, timeout=120, tag=SiriText, argument={Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey,RouterModel,ShowModel,Chat,Writing,Vision,Draw,DrawModel,Web,City,Memory}
+http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions(?:[/?].*)?$ script-path=__SCRIPT_URL__, requires-body=true, timeout=120, tag=SiriText, argument={Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey,RouterModel,ShowModel,Chat,Writing,Vision,CameraAPI,CameraModel,Draw,DrawModel,Web,City,Memory}
 http-request ^https:\/\/prod-yabuli\.qianwen\.com\/siritext-local\/.*$ script-path=__SCRIPT_URL__, binary-body-mode=true, timeout=20, tag=SiriText本地图片, argument={Route,RouterKey,Draw}
 
 [MitM]
