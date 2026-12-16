@@ -1,0 +1,21 @@
+#!name=SiriText 单轮文字
+#!desc=默认 Local 本地自检。仅在 Loon 参数里填写一把专用密钥。先停用原 SiriLLM。命中脚本的写作、视觉和追问请求会被拒绝。
+#!author=SiriText fork / original protocol by baby (Yu9191)
+#!system=ios
+#!system_version=27.3
+#!loon_version=3.5.1(978)
+#!tag=AI
+#!date=2026-12-16
+
+[Argument]
+Route = select,"Local","GPT","Gemini","RouterGPT","RouterGemini","DeepSeek",tag=对话服务,desc=Local 只返回自检结果。Router 两项使用 OpenRouter 并请求 ZDR。其余项直连对应官方 API。
+GPTKey = input,"",tag=OpenAI 项目密钥,desc=仅 GPT。模型为 gpt-6-luna
+GeminiKey = input,"",tag=Google AI Studio 密钥,desc=仅 Gemini。模型为 gemini-4-neon
+RouterKey = input,"",tag=OpenRouter 密钥,desc=仅 RouterGPT 或 RouterGemini。请在平台启用严格 ZDR only
+DeepSeekKey = input,"",tag=DeepSeek 密钥,desc=仅 DeepSeek。模型为 deepseek-flash
+
+[Script]
+http-request ^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions(?:[/?].*)?$ script-path=https://raw.githubusercontent.com/controlen2/Script/80617f8da0cf5f215daa48fcb5c34cf756b626f2/BabyBackup/siri-llm/Privacy/SiriText.js, requires-body=true, timeout=45, tag=SiriText, argument={Route,GPTKey,GeminiKey,RouterKey,DeepSeekKey}
+
+[MitM]
+hostname = prod-yabuli.qianwen.com
