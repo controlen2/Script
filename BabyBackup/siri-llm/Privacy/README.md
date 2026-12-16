@@ -1,43 +1,52 @@
-# SiriText 0.2.0 · Loon 单轮文字版
+# SiriText 0.3.0 · Loon / iOS 27.3
 
-这是一个供真机验证的独立版本。基于 [SiriLLM 1.6.2](https://github.com/githubdulong/Script/tree/e4f002ae48fc294ad190370ae8eb2d819dad1d7e/BabyBackup/siri-llm)，复用原作者 baby (Yu9191) 的唤起词清理和文字 SSE 封装，保留 MIT 许可。运行时只需要一个可读的 JS，不下载额外依赖。原项目其他脚本不参与运行。
+这是一个供真机验证的独立分支。问答和写作共用一个模型和一把密钥。使用 OpenRouter 时还可以识图、绘图、搜索。插件沿用 [SiriLLM 1.6.2](https://github.com/githubdulong/Script/tree/e4f002ae48fc294ad190370ae8eb2d819dad1d7e/BabyBackup/siri-llm) 的协议封装、语音清理、写作格式与图片工具，保留 baby (Yu9191) 的 MIT 许可。仅加载本目录中固定到指定提交的 SiriText.js。
 
-## 在 iPhone 上验证
+## 安装和升级
 
-1. 先停用 SiriText 0.1、原版 Siri 大模型和任何改写同一接口的插件。保留系统千问扩展。只使用自己生成并信任的 Loon 证书。开启脚本、MitM 和 Loon VPN。新插件只添加 prod-yabuli.qianwen.com 一个解密域名，不会清空其他插件已有的解密域名。
-2. 在自己的 Fork 中打开已发布的 Privacy/SiriText.lpx。请使用固定到完整提交编号的 Raw 地址添加远程插件，避免添加 master 分支、模板或旧版 Siri.LLM.lpx。确认脚本已下载。无需进入「反馈与申诉」，那里会是原来的千问页面，切勿在该页填密钥。
-3. 在 Loon 插件参数里保留 Local，所有密钥留空。新开一次 Siri，问「帮我问千问，请用一句话解释回声」。只有看到「SiriText 本地自检通过」才说明这次请求确实进入脚本。自检不从脚本调用模型，不能证明整台手机断网。若看到正常答案、未知错误或不支持提示，先停止，不要填写密钥或发私人内容。
-4. 选择下表一项，并且只填对应栏。请用新建、可撤销、有限额的专用密钥。切换服务商前清空旧栏。再新开一次 Siri 问同样的问题，并在服务商控制台核对该密钥用量。只使用你有权使用的服务。
+1. 更新 Loon。加密追问和图片回传使用 [Build 988 起提供的 AES-GCM 接口](https://nsloon.app/docs/Script/script_api/)。如版本较低，普通文字仍可测试。停用旧版 SiriText、原版 SiriLLM 和其他改写同一接口的插件，先保留旧配置以便恢复。
+2. 在 GitHub 打开本版本目录的 SiriText.lpx，按 Y 固定提交后复制 Raw 地址，在 Loon 添加远程插件。不要安装模板文件 SiriText.lpx.in。确认脚本已下载、VPN 和脚本已启用、MitM 已开启并仅信任自己管理的 Loon 证书。只在 Loon 插件参数里填密钥。无需使用「反馈与申诉」页面。
+3. 初始对话服务为 Local，五项功能开关均已打开，联网为 Auto。Local 仅演示路由。唤起 Siri 说「帮我问千问，为什么人会做梦」。再从备忘录的写作工具选择「撰写」，输入「写一句问候」。应分别看到「SiriText 本地自检通过 · 问答」和「· 撰写」。若没有看到，先勿提交私人内容。自检只能说明本次请求进入脚本。
+4. 将对话服务改为 RouterHydrogen，填入一把可撤销、已限额的 OpenRouter 密钥。其余密钥栏全部留空。新装插件若未迁移参数，请在本机重新填写。想自己选模型，改用 RouterCustom 并填写完整模型 ID。天气城市可选填，留空时口述城市。核对 [OpenRouter 用量记录](https://openrouter.ai/activity) 后可以关闭「回答显示模型」。
+5. 在同一次会话里追问「再简单点」。需要清除本插件缓存时说「帮我问千问，清除对话记录」。回滚时先清除缓存，清空新插件参数、停用新版，再启用原来那一版。
 
-| 对话服务 | 密钥栏 | 模型 |
+## 五个入口
+
+| 功能 | 试用方式 | 处理规则 |
 | --- | --- | --- |
-| Local | 全空 | 仅自检 |
-| GPT | OpenAI 项目密钥 | gpt-6-luna |
-| Gemini | Google AI Studio 密钥 | gemini-4-neon |
-| RouterGPT | OpenRouter 密钥 | openai/gpt-6-luna |
-| RouterGemini | OpenRouter 密钥 | google/gemini-4-neon |
-| RouterHydrogen | OpenRouter 密钥 | google/gemini-4-hydrogen |
-| RouterCustom | OpenRouter 密钥 | 使用 OpenRouter 模型 ID 栏 |
-| DeepSeek | DeepSeek 密钥 | deepseek-flash |
+| 问答 | 帮我问千问，为什么人会做梦 | 文字问答，支持同一会话内的短期追问 |
+| 撰写 | 备忘录 → 写作工具 → 撰写 → 写一条改期通知 | 共用问答模型，按请求格式返回正文和三条修改建议，正文没有模型前缀 |
+| 识图 | 视觉智能选一张无隐私的图片提问 | 一张内嵌 JPEG、PNG 或 WebP，需要支持图片输入的模型。图片和文字会外发 |
+| 绘图 | 帮我问千问，画一张雨后的街道 | OpenRouter 专用。明确绘图口令触发，单独计费。绘图模型留空使用 google/gemini-nano-banana-3，可改为支持图文输出的完整 ID |
+| 联网 | 帮我问千问，联网查深圳今天的天气 | OpenRouter 专用。Auto 识别部分天气、新闻、汇率等问题。Manual 仅限明确搜索口令。Off 关闭 |
 
-## 通过 OpenRouter 自选模型
+系统可能先弹出写作工具或模型选择框。Loon 只能处理系统发到目标接口的请求，无法改变弹窗、开启系统权限或替代登录。系统自带天气等功能可能直接处理问题。遇到歧义，用「帮我问千问，联网查……」。对 Siri 明确发出的联网指令兼容撰写返回格式。直接从 WritingTools 提交的文稿、照片和历史不会被用作自动搜索的上下文。
 
-选择 RouterHydrogen 可以直接使用 Gemini 4 Hydrogen。选择 RouterCustom 时，把 [OpenRouter 模型目录](https://openrouter.ai/models) 中的完整模型 ID 粘贴到「OpenRouter 模型 ID」，例如 google/gemini-4-carbon。只需填 OpenRouter 密钥，其他密钥留空。RouterGemini 仍然固定为 Neon，预设不会读取自定义栏。
+已命中脚本的关闭项、无法识别的请求和调用失败会返回本地提示。脚本不主动把原请求转发给千问，也不重试。未命中的请求、系统登录、权限、其他系统服务、脚本未加载或 Loon 停止等情况不在此保证内。网址命中 prod-yabuli.qianwen.com 本身不能证明请求已被脚本处理。插件不解密账号域名。
 
-仅支持可用 Chat Completions 调用的单轮文字模型，格式为厂商/模型名。禁止自动路由、网址、插件和冒号后缀。不传定位信息，不提供天气查询或联网工具。请直接使用系统天气功能查实时天气。
+## 选择模型
 
-「回答显示模型」开启时，脚本在答案前显示 OpenRouter 返回的模型 ID。若缺失或格式不兼容，脚本会提示查看 [Activity](https://openrouter.ai/activity)。核对时间、密钥及实际模型。模型名由接口提供，不能作为独立身份证明。选 Off 可省去语音前缀。使用自选模型前确认价格、数据策略和消费上限。
+| 对话服务 | 密钥 | 默认模型 |
+| --- | --- | --- |
+| Local | 可留空 | 只在本机自检 |
+| RouterHydrogen | OpenRouter | google/gemini-4-hydrogen |
+| RouterGemini | OpenRouter | google/gemini-4-neon |
+| RouterGPT | OpenRouter | openai/gpt-6-luna |
+| RouterCustom | OpenRouter | 在「OpenRouter 模型 ID」中填写 [模型目录](https://openrouter.ai/models) 的厂商/模型名 |
+| GPT | OpenAI 项目 | gpt-6-luna |
+| Gemini | Google AI Studio | gemini-4-neon |
+| DeepSeek | DeepSeek | deepseek-flash，仅支持问答和写作 |
 
-如果提示 404，先查模型 ID 和隐私策略。严格 ZDR only 可能让 Gemini 无可用线路，建议保留隐私设置并换用符合要求的模型。请求仅设置 zdr=true 并不自动关闭 OpenRouter 账户中的 Allow Safety Retention。
+自选 ID 使用固定的 OpenRouter 接口。不接受 URL、自动路由、预设和带冒号的变体。模型可用性、计费与隐私策略由服务商和账号决定。遇到 401 核对密钥，402 核对余额或消费限额，404 核对 ID、模型功能和隐私设置下的可用端点，429 稍后重试。不自动放宽隐私策略。网页、图片和普通文字可能分别计费，超时不代表没有扣费。
 
-## 数据流与限制
+## 隐私边界
 
-- 匹配已知的 /v1/sessions 路径后，只接受已知 Siri 客户端标记、指定对话格式、单条用户纯文字，最长 1200 个 UTF-16 单元。文本经唤起词清理和简单敏感模式检查，连同固定系统提示和模型参数发往选定的 HTTPS 服务。过滤可能漏报或误报，用户文本仍然可能含隐私。不会复制原始 Cookie、请求头、历史或位置字段。保留原版响应协议所需的模型标识，它不能证明实际模型。继续对话链接使用保留的无效域名，不提供跳转。
-- 匹配并执行脚本后，图片、写作工具、追问、混合内容、未知结构会在本地被拒绝。没有绘图工具，不存聊天，不读写原版存储，不记录日志。上游超时或失败不主动重试、不回传服务商错误原文。脚本不能控制 iOS 重发、未命中路径、Loon 停止、加载失败、进程被终止、超大请求被跳过或其他插件。这里没有系统级的防泄漏保证，账号登录和反馈等流量也不受本脚本保护。
-- 不跟随 HTTP 重定向，启用 TLS 证书校验，禁用自动 Cookie。OpenRouter 请求使用 zdr=true、data_collection=deny 和 allow_fallbacks=false。另请在 [隐私设置](https://openrouter.ai/settings/privacy) 强制 ZDR 并为 Google 和其他模型选择 ZDR only，关闭输入输出日志与训练授权。严格模式下可能无可用线路，尤其是 Gemini。官方 API 和中转仍可处理请求并按各自政策保留数据。
-- 只识别常见的密钥前缀或格式，密钥格式更新时可能拒绝合法密钥。脚本不能授予或限制服务商侧权限。请在平台限制额度、项目和模型范围。Loon 参数不等同于系统钥匙串。勿导出含密钥的配置、上传抓包、截图或把密钥填入公开文件。已在旧插件使用过的密钥可在服务商处撤销，停用旧插件不会清除其历史。
-- 退出时先清空密钥、回到 Local，再停用本插件，按需撤销专用密钥。此时系统扩展可能恢复使用千问。若不希望使用千问，可同时关闭系统千问扩展。
+- 不转发系统 Cookie、认证头、原始请求、客户端历史、工具定义、定位字段。插件不请求 GPS。文字、常用城市和照片内容或元数据仍可能暴露个人信息。脚本不清洗图片元数据。敏感词拦截只能防止部分误发。请勿输入验证码、密钥、证件或私密照片。
+- OpenRouter 推理请求均带 provider.zdr=true、data_collection=deny 和 allow_fallbacks=false。服务商仍须处理内容。[ZDR 的限制与例外](https://openrouter.ai/docs/guides/features/zdr) 也适用。[联网插件](https://openrouter.ai/docs/guides/features/plugins/web-search) 的查询可能交给额外搜索服务，推理的 ZDR 设置不覆盖它。只给出有来源标注的域名，缺少标注会提示，不能保证资料实时准确。
+- Short 仅在同一会话、密钥、服务、模型和入口内复用至多三轮普通问答或撰写文字，总长度还有上限。仅保留最近一份文字缓存。无操作五分钟后失效，切换为 Off 后下一次有效请求清除文字缓存。识图、绘图、搜索独立处理，不写入文字历史。旧版 Loon 无 AES 接口时不落明文历史，绘图在请求前停止。
+- 不持久化输入照片。最近一张生成图在本机加密缓存两分钟，用同域专用路径通过本地规则取回。有效期以脚本访问时校验为准，过期密文在下次检查时删除，无后台定时任务。清除指令只删除本插件的这两条缓存。无法清除系统、服务商、备份或 Loon 自身的日志。图片回传依赖系统是否接受该路径以及设备内存和超时限制，尚需真机验证。
+- 缓存使用 Loon 的 AES-256-GCM，按密钥和记录上下文用 HMAC-SHA256 派生独立密钥。能读取插件参数及缓存的主体仍可能解密。密钥在 Loon 参数中，不承诺存放于钥匙串。避免将含密钥的配置、截图、抓包或备份发给他人。仅使用自己信任的脚本、证书和设备。
 
-## 维护
+## 验证
 
-在该目录运行 `node --test test.mjs`（Node.js 22 或更新），无需 npm 安装。测试只用虚构输入和模拟服务，不使用真实密钥。文件 SiriText.js 就是完整运行源码。更新时先提交并检查该文件，再把 SiriText.lpx.in 中的 __SCRIPT_URL__ 替换为该提交的 GitHub Raw HTTPS 地址，生成 SiriText.lpx 并单独提交。安装地址同样固定到第二次提交。不要把参数或实际密钥写入 Git。该版本尚未经 iOS 和真实 API 联调。
+在此目录使用 Node.js 24 运行 node --test test.mjs。测试模拟 Loon、Siri 和服务商，使用 Node 的加密接口交叉检查本地缓存。未用真实密钥、未实机联调。SiriText.lpx.in 是模板，SiriText.lpx 中两处脚本地址应固定到包含同一份 JS 的提交。发布新的 JS 后需同步更新两个地址。
