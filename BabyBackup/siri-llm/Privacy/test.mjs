@@ -413,3 +413,64 @@ test('encrypted local cache can be read with an independent HMAC and AES impleme
     const clear=Buffer.concat([decipher.update(Buffer.from(entry.data,'base64')),decipher.final()]);
     assert.equal(JSON.parse(decodeURIComponent(clear.toString()))[0].content,"你好，雨天🌧️");
 });
+
+// Synthetic compatibility cases only. No captured screens or credentials.
+const screenQ="请总结当前屏幕的群聊信息";
+const pic=()=>({type:"image_url",image_url:{url:png}});
+const screen=(group='siri.multimodal.noRTI')=>r=>{
+    ask(screenQ)(r);
+    r.body.configuration.response_configuration_group_id=group;
+    r.body.input[0].message.content.push(pic());
+};
+for (const group of ["siri.multimodal.noRTI","siri.multimodal.RTI","siri.multimodal.withRTI","siri.visualIntelligenceScreen","siri.visualIntelligenceScreenshot"]) {
+    test('test page '+group+' shows inline count locally, no prompt or image reflection',()=>{
+        const out=mock({args:{Route:"Local"},edit:screen(group)});
+        assert.equal(out.calls.length,0);assert.match(out.answer,/识图（已收到一张图片）/);
+        assert.ok(!out.answer.includes(screenQ));assert.equal(out.db.db.size,0);
+    });
+    test('single screen '+group+' goes to vision only with no tools, no saved history',()=>{
+        const o=one({edit:screen(group)}),b=post(o);
+        assert.ok(!b.plugins && !b.tools); assert.equal(o.db.db.size,0);
+        assert.equal(b.messages.at(-1).content[0].text,screenQ);
+        assert.equal(b.messages.at(-1).content[1].image_url.url,png);
+        assert.equal(b.provider.zdr,true);assert.equal(o.calls[0].url,'https://openrouter.ai/api/v1/chat/completions');
+        const off=mock({args:{...OR,Vision:"Off"},edit:screen(group)});
+        assert.equal(off.calls.length,0);assert.match(off.answer,/关闭/);
+    });
+}
+for (const first of [true,false]) test('one image and explicit screen prompt in two fresh messages, image first '+first,()=>{
+    const o=one({edit:r=>{
+        ask(screenQ)(r);
+        r.body.input[first?"unshift":"push"]({type:"message",message:{role:"user",content:[pic()]}});
+    }});
+    const b=post(o);assert.equal(b.messages.at(-1).content[1].image_url.url,png);assert.equal(o.db.db.size,0);
+});
+test('inline alternate image shape strips metadata and normalizes wrapped base64',()=>{
+    const o=one({edit:r=>{
+        r.body.input[0].message.content=[{type:'input_text',text:screenQ,annotations:['NEVER_CAPTURE']},
+            {type:'input_image',image_url:png.slice(0,40)+'\r\n'+png.slice(40)}];
+    }});
+    assert.equal(post(o).messages.at(-1).content[1].image_url.url,png);
+    assert.doesNotMatch(o.calls[0].body,/NEVER_CAPTURE/);
+});
+test('search instruction attached to a picture is never passed to search',()=>{
+    const o=one({edit:r=>{screen()(r);r.body.input[0].message.content[0].text='联网查深圳天气'}});
+    assert.ok(!post(o).plugins);assert.equal(o.db.db.size,0);
+});
+for (const [code,edit] of [
+    ["S01",r=>r.method="PUT"],["S02",r=>r.headers={}],["S03",r=>r.body="x".repeat(7500001)],
+    ["S04",r=>r.body="{"],["S05",screen('siri.unknown.NEVER_CAPTURE')],["S06",r=>delete r.body.response_format],
+    ["S07",r=>r.body.input=[]],["S08",r=>r.body.input.push(r.body.input[0])],
+    ["S08",r=>{ask('普通的文字')(r);r.body.input.push({type:'message',message:{role:'user',content:[pic()]}})}],
+    ["S09",r=>r.body.input[0].message.content=[]],["S10",r=>{screen()(r);r.body.input[0].message.content.push(pic())}],
+    ["S11",camera("https://example.org/NEVER_CAPTURE")],["S12",camera("data:image/heic;base64,xxxx")],
+    ["S13",camera("data:image/png;base64,xxxx")],["S14",r=>r.body.input[0].message.content.push({type:"file"})],
+    ["S15",ask("验证码NEVER_CAPTURE")],["S16",ask("长".repeat(2401))],
+    ["S17",ask(screenQ)],["S17",r=>r.body.configuration.response_configuration_group_id='siri.multimodal.RTI'],
+    ["S18",ask("")],
+]) test('diagnoses '+code+' locally without exposing content',()=>{
+    for(const args of [OR,{Route:"Local"}]){
+        const o=mock({args,edit});assert.equal(o.calls.length,0);assert.match(o.answer,new RegExp(code));
+        assert.equal(o.db.db.size,0);
+    }
+});

@@ -1,5 +1,5 @@
-#!name=SiriText 0.3 问答与创作
-#!desc=先停用旧版。Local 自检后选择 RouterHydrogen 或 RouterCustom 并填一把 OpenRouter 密钥。问答、撰写、识图、绘图、自动联网默认开启。照片会外发，搜索和绘图可能另计费。短期文字上下文和绘图需要 Loon Build 988+。
+#!name=SiriText 0.3.1 屏幕识图
+#!desc=先停用旧版。请用无隐私的测试页自检识图。Local 自检后选择 RouterHydrogen 或 RouterCustom 并填一把 OpenRouter 密钥。问答、撰写、识图、绘图、自动联网默认开启。照片会外发，搜索和绘图可能另计费。短期文字上下文和绘图需要 Loon Build 988+。
 #!author=SiriText fork / original protocol by baby (Yu9191)
 #!system=ios
 #!system_version=27.3
